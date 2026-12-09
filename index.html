@@ -36,12 +36,31 @@
       <div id="hero-flash"></div>
       <div id="hero-banner" class="hidden">
         <svg class="hero-face" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="52" r="44" fill="#d3202c" stroke="#fff" stroke-width="4" />
-          <path d="M8 46 Q50 30 92 46 L90 64 Q50 52 10 64 Z" fill="#1f48b8" />
-          <path d="M20 52 Q30 40 44 50 Q34 60 20 52 Z" fill="#fff" stroke="#111" stroke-width="2.5" />
-          <path d="M80 52 Q70 40 56 50 Q66 60 80 52 Z" fill="#fff" stroke="#111" stroke-width="2.5" />
-          <path d="M50 12 L54.5 23 L66 23 L57 30 L60.5 41 L50 34.5 L39.5 41 L43 30 L34 23 L45.5 23 Z" fill="#ffd23f" stroke="#111" stroke-width="2" />
-          <path d="M36 76 Q50 84 64 76" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" />
+          <defs>
+            <pattern id="facets" width="6" height="5.2" patternUnits="userSpaceOnUse">
+              <path d="M0 2.6 L1.5 0 L4.5 0 L6 2.6 L4.5 5.2 L1.5 5.2 Z" fill="none" stroke="#7a0a10" stroke-width="0.7" />
+            </pattern>
+            <radialGradient id="eye-glow" cx="0.4" cy="0.35" r="0.7">
+              <stop offset="0" stop-color="#ff6a5c" />
+              <stop offset="0.6" stop-color="#e01b24" />
+              <stop offset="1" stop-color="#8c0a12" />
+            </radialGradient>
+          </defs>
+          <!-- Helmet shell with swept-back fins -->
+          <path d="M6 40 L0 30 L12 34 Z M94 40 L100 30 L88 34 Z" fill="#14564e" stroke="#0b2e2a" stroke-width="2" />
+          <path d="M50 4 C78 4 94 24 94 50 C94 74 80 94 50 96 C20 94 6 74 6 50 C6 24 22 4 50 4 Z" fill="#1f7a6e" stroke="#0b2e2a" stroke-width="3" />
+          <!-- Smooth chin guard with a single orange light -->
+          <path d="M26 66 Q50 58 74 66 Q70 88 50 92 Q30 88 26 66 Z" fill="#14564e" stroke="#0b2e2a" stroke-width="2.5" />
+          <path d="M44 74 L56 74 L50 84 Z" fill="#ff9a1f" stroke="#0b2e2a" stroke-width="1.5" />
+          <!-- Angular faceted eyes that sweep outward -->
+          <g stroke="#0b2e2a" stroke-width="3" stroke-linejoin="round">
+            <path d="M46 36 L10 26 L14 48 L42 58 Z" fill="url(#eye-glow)" />
+            <path d="M54 36 L90 26 L86 48 L58 58 Z" fill="url(#eye-glow)" />
+          </g>
+          <path d="M46 36 L10 26 L14 48 L42 58 Z M54 36 L90 26 L86 48 L58 58 Z" fill="url(#facets)" opacity="0.55" />
+          <path d="M18 31 L30 34 L28 37 L17 34 Z M70 34 L82 31 L83 34 L72 37 Z" fill="#fff" opacity="0.7" />
+          <!-- Gold star crest -->
+          <path d="M50 8 L53.5 16.5 L62 16.5 L55.2 21.8 L57.8 30 L50 25 L42.2 30 L44.8 21.8 L38 16.5 L46.5 16.5 Z" fill="#ffd23f" stroke="#0b2e2a" stroke-width="1.8" />
         </svg>
         <div><div class="hero-title">HERO CAUGHT!</div><div class="hero-points"></div></div>
       </div>

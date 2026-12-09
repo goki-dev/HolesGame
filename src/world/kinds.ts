@@ -237,22 +237,23 @@ function definePeople(props: Props, box: BoxGeometry): void {
     part(new CylinderGeometry(0.21, 0.21, 0.03, 14), hat, T(0, 1.56, 0.02)),
   ]));
 
-  // Costumed superhero fans: red and blue suit, full mask with white eyes.
-  const red = mat(0xd3202c, { roughness: 0.5 });
-  const blue = mat(0x1f48b8, { roughness: 0.5 });
-  const eye = mat(0xffffff, { roughness: 0.3, emissive: 0x333333 });
-  const seam = mat(0x1a1a1a);
-  const eyeAt = (x: number, roll: number) =>
-    part(box, eye, T(x, 1.53, 0.125).multiply(new Matrix4().makeRotationZ(roll)).scale(new Vector3(0.08, 0.05, 0.04)));
-  define('hero', body(blue, red, red, [
-    part(box, blue, TS(-0.19, 1.0, 0, 0.03, 0.42, 0.23)),
-    part(box, blue, TS(0.19, 1.0, 0, 0.03, 0.42, 0.23)),
-    eyeAt(-0.06, 0.35),
-    eyeAt(0.06, -0.35),
-    part(box, seam, TS(0, 1.05, 0.112, 0.01, 0.56, 0.01)),
-    part(box, seam, TS(0, 1.15, 0.112, 0.38, 0.01, 0.01)),
-    part(box, seam, TS(0, 0.95, 0.112, 0.38, 0.01, 0.01)),
-  ], red));
+  // Costumed hero fans: teal armored suit, silver chest plate and belt,
+  // helmet with big red faceted eyes and a gold crest.
+  const teal = mat(0x1f7a6e, { roughness: 0.45, metalness: 0.2 });
+  const darkSuit = mat(0x142a28, { roughness: 0.6 });
+  const silver = mat(0xc9d3d6, { roughness: 0.3, metalness: 0.7 });
+  const bugEye = mat(0xe01b24, { roughness: 0.2, emissive: 0x700008, metalness: 0.3 });
+  const crest = mat(0xffd23f, { roughness: 0.3, metalness: 0.6, emissive: 0x332200 });
+  const eyeBall = new SphereGeometry(1, 10, 8);
+  define('hero', body(darkSuit, teal, teal, [
+    part(box, silver, TS(0, 1.18, 0.02, 0.42, 0.24, 0.24)),
+    part(box, silver, TS(0, 0.8, 0, 0.42, 0.08, 0.24)),
+    part(box, crest, TS(0, 0.8, 0.125, 0.09, 0.07, 0.02)),
+    part(eyeBall, bugEye, TS(-0.07, 1.52, 0.1, 0.075, 0.05, 0.06)),
+    part(eyeBall, bugEye, TS(0.07, 1.52, 0.1, 0.075, 0.05, 0.06)),
+    part(box, crest, TS(0, 1.42, 0.115, 0.05, 0.04, 0.02)),
+    part(box, crest, TS(0, 1.64, 0.09, 0.06, 0.07, 0.03)),
+  ], teal));
 }
 
 export type Look = 'office' | 'casual' | 'police' | 'chef' | 'engineer' | 'hero';

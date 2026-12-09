@@ -104,6 +104,23 @@ export class Sound {
     this.noise(0.4, 0.15, 400);
   }
 
+  /** Caught a police officer: a quick two-tone siren. */
+  police(): void {
+    if (!this.ready()) return;
+    this.tone(960, 960, 0.12, 'square', 0.09);
+    this.tone(720, 720, 0.12, 'square', 0.09, 0.13);
+    this.tone(960, 960, 0.12, 'square', 0.09, 0.26);
+  }
+
+  /** Caught a superhero: a rising fanfare over a whoosh. */
+  hero(): void {
+    if (!this.ready()) return;
+    this.noise(0.5, 0.12, 1800);
+    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.16, 'square', 0.08, i * 0.09));
+    this.tone(1047, 1568, 0.5, 'triangle', 0.16, 0.36);
+    this.tone(523, 523, 0.6, 'sawtooth', 0.05, 0.36);
+  }
+
   tick(final = false): void {
     if (!this.ready()) return;
     this.tone(final ? 1320 : 880, final ? 1320 : 880, final ? 0.35 : 0.08, 'sine', 0.2);

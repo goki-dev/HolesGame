@@ -26,7 +26,20 @@ export const RESPAWN_DELAY = 3;
 /** Seconds a fresh hole can't eat or be eaten. */
 export const SPAWN_PROTECTION = 3;
 
-export const BOT_COUNT = 7;
+/**
+ * Who is out on the sidewalks: the share of each outfit (they add up to 1)
+ * and how many times a normal pedestrian it is worth.
+ */
+export const OUTFITS = [
+  { look: 'hero', share: 0.05, bonus: 12 },
+  { look: 'police', share: 0.1, bonus: 8 },
+  { look: 'chef', share: 0.08, bonus: 1 },
+  { look: 'engineer', share: 0.08, bonus: 1 },
+  { look: 'office', share: 0.3, bonus: 1 },
+  { look: 'casual', share: 0.39, bonus: 1 },
+] as const;
+
+export const BOT_COUNT = 9;
 export const COUNTDOWN = 3;
 
 /** Score shown to players for a given mass. */

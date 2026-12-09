@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  type BufferGeometry,
   Color,
   CylinderGeometry,
   IcosahedronGeometry,
@@ -10,8 +11,9 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { range, type Rand } from '../core/random';
-import type { Props, Shape } from './Props';
+import { chance, pick, range, type Rand } from '../core/random';
+import { defineStreetObjects, defineVehicles, objectShapes } from './objects';
+import type { PartDef, PoseFn, Props, Shape } from './Props';
 
 /**
  * Every swallowable object type, built from primitives so there is
@@ -76,8 +78,6 @@ export function defineKinds(props: Props): void {
     { geometry: new IcosahedronGeometry(0.55, 0), material: tintFlat, local: TS(0, 0.42, 0, 1, 0.8, 1), tint: true },
   ]);
 
-  props.define('crate', [{ geometry: box, material: tint, local: T(0, 0.5, 0), tint: true }]);
-
   props.define('bench', [
     { geometry: box, material: wood, local: TS(0, 0.45, 0, 1.6, 0.08, 0.5) },
     { geometry: box, material: wood, local: TS(0, 0.75, -0.22, 1.6, 0.4, 0.07) },
@@ -94,17 +94,8 @@ export function defineKinds(props: Props): void {
     { geometry: box, material: tint, local: TS(0, 2.05, 0, 2.3, 0.12, 1.5), tint: true },
   ]);
 
-  props.define('car', [
-    { geometry: box, material: tint, local: TS(0, 0.4, 0, 1, 0.5, 2), tint: true },
-    { geometry: box, material: glass, local: TS(0, 0.85, -0.1, 0.85, 0.4, 1.0) },
-    ...[-1, 1].flatMap((sx) =>
-      [-1, 1].map((sz) => ({
-        geometry: wheel,
-        material: rubber,
-        local: TS(0.5 * sx, 0.2, 0.65 * sz, 0.15, 0.2, 0.2),
-      })),
-    ),
-  ]);
+  defineVehicles(props);
+  defineStreetObjects(props);
 
   props.define('bus', [
     { geometry: box, material: tint, local: TS(0, 1.35, 0, 2, 2.2, 6.4), tint: true },
@@ -142,11 +133,216 @@ export function defineKinds(props: Props): void {
     { geometry: box, material: door, local: TS(0, 0.3, 0.5, 0.18, 0.6, 0.02) },
   ]);
 
+  definePeople(props, box);
+
   props.define('building', [
     { geometry: box, material: windowed(), local: T(0, 0.5, 0), tint: true },
     { geometry: box, material: roofTop, local: TS(0, 1.0, 0, 0.92, 0.015, 0.92) },
     { geometry: box, material: roofTop, local: TS(0.2, 1.02, -0.15, 0.22, 0.03, 0.18) },
   ]);
+}
+
+/**
+ * Pedestrian color slots. Tinted parts read these from each person, so one
+ * kind covers every skin tone, hair color and clothing color.
+ */
+const TOP = 0;
+const BOTTOM = 1;
+const SKIN = 2;
+const HAIR = 3;
+
+/** A body material: a fixed material, or a per-person color slot. */
+type Cloth = MeshStandardMaterial | number;
+
+/**
+ * Pedestrians. Every outfit shares the same body (parts 0–3 are the limbs the
+ * walk cycle animates) and adds its own extras: hair, ties, hats, vests.
+ */
+function definePeople(props: Props, box: BoxGeometry): void {
+  const pose = makePersonPose();
+  const tinted = mat(0xffffff, { roughness: 0.75 });
+  const head = new SphereGeometry(0.15, 10, 8);
+  const part = (geometry: BufferGeometry, c: Cloth, local: Matrix4): PartDef =>
+    typeof c === 'number' ? { geometry, material: tinted, local, tint: c } : { geometry, material: c, local };
+
+  const body = (legs: Cloth, arms: Cloth, torso: Cloth, extras: PartDef[], face: Cloth = SKIN): PartDef[] => [
+    part(box, legs, limb(-0.09, LEG_HIP, LEG, 0.13, 0.15, 0)),
+    part(box, legs, limb(0.09, LEG_HIP, LEG, 0.13, 0.15, 0)),
+    part(box, arms, limb(-0.25, ARM_SHOULDER, ARM, 0.09, 0.1, 0)),
+    part(box, arms, limb(0.25, ARM_SHOULDER, ARM, 0.09, 0.1, 0)),
+    part(box, torso, TS(0, 1.05, 0, 0.4, 0.6, 0.22)),
+    part(head, face, T(0, 1.5, 0)),
+    ...extras,
+  ];
+  const define = (name: string, parts: PartDef[]) => props.define(name, parts, pose);
+
+  // Hair: a cap over the top of the head, plus a fall down the back for long hair.
+  const dome = new SphereGeometry(0.165, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  const shortHair = part(dome, HAIR, T(0, 1.51, -0.012));
+  const longHair = [shortHair, part(box, HAIR, TS(0, 1.36, -0.1, 0.3, 0.4, 0.08))];
+  const ponytail = [shortHair, part(box, HAIR, TS(0, 1.46, -0.19, 0.09, 0.26, 0.09))];
+  const skirt = (len: number) => part(new CylinderGeometry(0.21, 0.28, len, 10), BOTTOM, T(0, 0.86 - len / 2, 0));
+
+  // Office workers: jacket and trousers or skirt, white shirt, tie or collar.
+  const shirt = mat(0xf4f4f0);
+  const tie = mat(0x9c1f2e, { roughness: 0.5 });
+  define('office-m', body(BOTTOM, TOP, TOP, [
+    shortHair,
+    part(box, shirt, TS(0, 1.24, 0.112, 0.14, 0.22, 0.01)),
+    part(box, tie, TS(0, 1.14, 0.12, 0.05, 0.32, 0.01)),
+  ]));
+  define('office-f', body(SKIN, TOP, TOP, [
+    ...longHair,
+    skirt(0.36),
+    part(box, shirt, TS(0, 1.25, 0.112, 0.16, 0.18, 0.01)),
+  ]));
+
+  // Casual: T-shirt or hoodie with jeans, or a dress for some women.
+  define('casual-m', body(BOTTOM, TOP, TOP, [shortHair]));
+  define('casual-f', body(BOTTOM, TOP, TOP, ponytail));
+  define('casual-dress', body(SKIN, SKIN, TOP, [...longHair, skirt(0.42)]));
+
+  // Police: light-blue shirt, dark-blue trousers and peaked cap, gold badge.
+  const copShirt = mat(0x5fb0ff, { roughness: 0.6 });
+  const copDark = mat(0x234a86, { roughness: 0.6 });
+  const brim = mat(0x111318, { roughness: 0.5 });
+  const gold = mat(0xffcc33, { roughness: 0.3, metalness: 0.6, emissive: 0x332200 });
+  define('police', body(copDark, copShirt, copShirt, [
+    part(new CylinderGeometry(0.17, 0.15, 0.1, 12), copDark, T(0, 1.66, 0)),
+    part(box, brim, TS(0, 1.62, 0.12, 0.26, 0.025, 0.14)),
+    part(box, gold, TS(-0.1, 1.2, 0.115, 0.08, 0.09, 0.015)),
+    part(box, HAIR, TS(0, 1.47, -0.13, 0.24, 0.12, 0.06)),
+  ]));
+
+  // Chefs: white double-breasted jacket, dark trousers, tall toque.
+  const chefWhite = mat(0xf7f7f5, { roughness: 0.85 });
+  const chefPants = mat(0x2b2b2e);
+  const button = mat(0x222222);
+  define('chef', body(chefPants, chefWhite, chefWhite, [
+    part(new CylinderGeometry(0.13, 0.13, 0.22, 12), chefWhite, T(0, 1.73, 0)),
+    part(head, chefWhite, TS(0, 1.88, 0, 1.25, 0.75, 1.25)),
+    part(box, mat(0xd63a32), TS(0, 1.33, 0.1, 0.2, 0.06, 0.04)),
+    ...[0.06, -0.06].flatMap((x) => [1.18, 1.03, 0.88].map((y) => part(box, button, TS(x, y, 0.113, 0.035, 0.035, 0.01)))),
+  ]));
+
+  // Engineers: hi-vis vest with reflective stripes, jeans, yellow hard hat.
+  const vest = mat(0xff7a1a, { roughness: 0.6, emissive: 0x401800 });
+  const reflect = mat(0xe8eef2, { roughness: 0.2, metalness: 0.5 });
+  const hat = mat(0xffd21f, { roughness: 0.4 });
+  define('engineer', body(mat(0x3b5f8f), TOP, TOP, [
+    part(box, vest, TS(0, 1.06, 0, 0.42, 0.52, 0.24)),
+    part(box, reflect, TS(0, 0.98, 0, 0.43, 0.05, 0.25)),
+    part(box, reflect, TS(0, 1.14, 0, 0.43, 0.05, 0.25)),
+    part(dome, hat, T(0, 1.55, 0)),
+    part(new CylinderGeometry(0.21, 0.21, 0.03, 14), hat, T(0, 1.56, 0.02)),
+  ]));
+
+  // Costumed superhero fans: red and blue suit, full mask with white eyes.
+  const red = mat(0xd3202c, { roughness: 0.5 });
+  const blue = mat(0x1f48b8, { roughness: 0.5 });
+  const eye = mat(0xffffff, { roughness: 0.3, emissive: 0x333333 });
+  const seam = mat(0x1a1a1a);
+  const eyeAt = (x: number, roll: number) =>
+    part(box, eye, T(x, 1.53, 0.125).multiply(new Matrix4().makeRotationZ(roll)).scale(new Vector3(0.08, 0.05, 0.04)));
+  define('hero', body(blue, red, red, [
+    part(box, blue, TS(-0.19, 1.0, 0, 0.03, 0.42, 0.23)),
+    part(box, blue, TS(0.19, 1.0, 0, 0.03, 0.42, 0.23)),
+    eyeAt(-0.06, 0.35),
+    eyeAt(0.06, -0.35),
+    part(box, seam, TS(0, 1.05, 0.112, 0.01, 0.56, 0.01)),
+    part(box, seam, TS(0, 1.15, 0.112, 0.38, 0.01, 0.01)),
+    part(box, seam, TS(0, 0.95, 0.112, 0.38, 0.01, 0.01)),
+  ], red));
+}
+
+export type Look = 'office' | 'casual' | 'police' | 'chef' | 'engineer' | 'hero';
+
+const SKINS = [0xffdbac, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e];
+const HAIRS = [0x1b1714, 0x1b1714, 0x3b2a1e, 0x6a4e32, 0xa5754a, 0xd8b46a, 0x9a9a9a, 0xa8432a];
+const SUITS = [0x34373f, 0x5d626c, 0x26304a, 0x4e3e30, 0x1f2024, 0x8a8170];
+const PANTS = [0x2f4d78, 0x3b5f8f, 0x22324d, 0x2a2a2e, 0x7a6a50, 0x5d626c];
+
+/**
+ * Pick the kind and look of one pedestrian: gender, clothes, skin and hair.
+ * About half of everyone who isn't in a costume or uniform is a woman.
+ */
+export function rollPerson(r: Rand, look: Look): { kind: string; shape: Shape } {
+  const c = (hex: number) => new Color(hex);
+  const skin = c(pick(r, SKINS));
+  const hair = c(pick(r, HAIRS));
+  const woman = chance(r, 0.5);
+  let kind: string = look;
+  let top = c(0xffffff);
+  let bottom = c(0xffffff);
+  let height = 1.68;
+  switch (look) {
+    case 'office': {
+      const suit = c(pick(r, SUITS));
+      kind = woman ? 'office-f' : 'office-m';
+      top = suit;
+      bottom = woman && chance(r, 0.5) ? c(0x1f2024) : suit;
+      break;
+    }
+    case 'casual':
+      kind = woman ? (chance(r, 0.45) ? 'casual-dress' : 'casual-f') : 'casual-m';
+      top = hsl(r(), range(r, 0.45, 0.85), range(r, 0.45, 0.68));
+      bottom = kind === 'casual-dress' ? top : c(pick(r, PANTS));
+      break;
+    case 'engineer':
+      top = hsl(pick(r, [0.6, 0.0, 0.33, 0.08]), 0.45, range(r, 0.35, 0.5));
+      height = 1.75;
+      break;
+    case 'chef':
+      height = 2.0;
+      break;
+    case 'police':
+      height = 1.72;
+      break;
+  }
+  const s = range(r, woman ? 0.9 : 0.95, woman ? 1.02 : 1.1);
+  return {
+    kind,
+    shape: { scale: new Vector3(s, s, s), radius: 0.3 * s, height: height * s, colors: [top, bottom, skin, hair] },
+  };
+}
+
+// Person limb layout: pivot height and length.
+const LEG_HIP = 0.75;
+const LEG = 0.75;
+const ARM_SHOULDER = 1.32;
+const ARM = 0.55;
+
+/** A limb box hanging from a pivot at (x, pivotY), swung forward by `angle` around X. */
+function limb(x: number, pivotY: number, len: number, w: number, d: number, angle: number, out = new Matrix4()): Matrix4 {
+  return out
+    .makeTranslation(x, pivotY, 0)
+    .multiply(_rot.makeRotationX(angle))
+    .multiply(_off.makeTranslation(0, -len / 2, 0))
+    .multiply(_scl.makeScale(w, len, d));
+}
+const _rot = new Matrix4();
+const _off = new Matrix4();
+const _scl = new Matrix4();
+
+/** Walk/run cycle: legs and arms swing opposite each other, wider when running. */
+function makePersonPose(): PoseFn {
+  const out = new Matrix4();
+  return (part, p) => {
+    if (part > 3) return null; // torso and head don't move
+    const speed = p.walker?.speed ?? 0;
+    const amp = Math.min(0.9, 0.22 * speed);
+    const s = Math.sin(p.anim) * amp;
+    switch (part) {
+      case 0:
+        return limb(-0.09, LEG_HIP, LEG, 0.13, 0.15, s, out);
+      case 1:
+        return limb(0.09, LEG_HIP, LEG, 0.13, 0.15, -s, out);
+      case 2:
+        return limb(-0.25, ARM_SHOULDER, ARM, 0.09, 0.1, -s * 0.9, out);
+      default:
+        return limb(0.25, ARM_SHOULDER, ARM, 0.09, 0.1, s * 0.9, out);
+    }
+  };
 }
 
 /** Uniformly scaled shape. */
@@ -158,18 +354,14 @@ const hsl = (h: number, s: number, l: number) => new Color().setHSL(h, s, l);
 
 /** Random size and color for each kind. Sized kinds take their dimensions. */
 export const shapes = {
+  ...objectShapes,
   cone: (r: Rand) => uni(range(r, 0.9, 1.15), 0.32, 0.61),
   hydrant: (r: Rand) => uni(range(r, 0.95, 1.1), 0.24, 0.65),
   trash: (r: Rand) => uni(range(r, 0.95, 1.05), 0.3, 0.81),
   lamp: (r: Rand) => uni(range(r, 0.95, 1.05), 0.3, 3.3),
   bush: (r: Rand) => uni(range(r, 0.8, 1.3), 0.55, 0.9, hsl(range(r, 0.26, 0.34), 0.5, range(r, 0.32, 0.42))),
-  crate: (r: Rand) => {
-    const s = range(r, 0.4, 0.9);
-    return uni(s, Math.SQRT1_2, 1, hsl(r(), 0.5, range(r, 0.5, 0.62)));
-  },
   bench: (r: Rand) => uni(range(r, 0.95, 1.05), 0.85, 0.95),
   stall: (r: Rand) => uni(1, 1.37, 2.1, hsl(r(), 0.7, 0.55)),
-  car: (r: Rand) => uni(range(r, 0.95, 1.1), Math.hypot(0.5, 1), 1.05, hsl(r(), 0.65, range(r, 0.42, 0.58))),
   bus: (r: Rand) => uni(1, Math.hypot(1, 3.2), 2.45, r() < 0.6 ? hsl(0.13, 0.9, 0.55) : hsl(0.0, 0.7, 0.5)),
   pine: (r: Rand) => uni(range(r, 0.8, 1.4), 0.9, 2.9),
   oak: (r: Rand) => uni(range(r, 0.8, 1.4), 1.0, 2.9),

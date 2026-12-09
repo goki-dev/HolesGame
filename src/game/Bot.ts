@@ -12,6 +12,8 @@ interface Profile {
   think: number;
   /** Top speed multiplier. */
   speed: number;
+  /** Multiplier on mass gained from everything it eats. */
+  gain: number;
   /** Chance to go after a smaller hole when one is close (0..1). */
   aggression: number;
   /** Multiplier on how far away it notices bigger holes. */
@@ -19,9 +21,9 @@ interface Profile {
 }
 
 const PROFILES: Record<Difficulty, Profile> = {
-  easy: { think: 0.6, speed: 0.75, aggression: 0, awareness: 0.6 },
-  normal: { think: 0.35, speed: 0.9, aggression: 0.5, awareness: 1 },
-  hard: { think: 0.2, speed: 1, aggression: 0.9, awareness: 1.3 },
+  easy: { think: 0.6, speed: 0.65, gain: 0.7, aggression: 0, awareness: 0.6 },
+  normal: { think: 0.35, speed: 0.8, gain: 0.8, aggression: 0.5, awareness: 1 },
+  hard: { think: 0.2, speed: 0.9, gain: 0.9, aggression: 0.9, awareness: 1.3 },
 };
 
 export interface BotContext {
@@ -44,6 +46,13 @@ export class Bot {
   private prey: Hole | null = null;
   private food: Prop | null = null;
   private readonly nearby: Prop[] = [];
+  /** Seconds since this bot was created; used for ignore timeouts. */
+  private clock = 0;
+  /** Closest it has got to the current food, and how long since that improved. */
+  private bestDist = Infinity;
+  private stuckFor = 0;
+  /** Food it gave up on (unreachable), and until when to leave it alone. */
+  private readonly ignored = new Map<Prop, number>();
 
   constructor(
     readonly hole: Hole,
@@ -52,6 +61,7 @@ export class Bot {
   ) {
     this.profile = PROFILES[difficulty];
     hole.speedFactor = this.profile.speed;
+    hole.gainFactor = this.profile.gain;
     this.thinkIn = rand() * this.profile.think;
   }
 
@@ -64,6 +74,7 @@ export class Bot {
       return;
     }
 
+    this.clock += dt;
     this.thinkIn -= dt;
     // Retarget early if the food we wanted is gone.
     if (this.food && this.food.state !== 'idle') this.thinkIn = Math.min(this.thinkIn, 0.05);
@@ -78,11 +89,16 @@ export class Bot {
         this.tx = this.prey.x;
         this.tz = this.prey.z;
       }
+    } else if (this.food?.walker) {
+      // People move: aim at where they are now, not where they were.
+      this.tx = this.food.x;
+      this.tz = this.food.z;
     }
 
     const dx = this.tx - me.x;
     const dz = this.tz - me.z;
     const d = Math.hypot(dx, dz);
+    if (this.food && this.checkStuck(dt, d)) return;
     if (d < 0.2) {
       this.move.set(0, 0);
       this.thinkIn = Math.min(this.thinkIn, 0.05);
@@ -93,11 +109,34 @@ export class Bot {
     }
   }
 
+  /**
+   * Gives up on food it can't get to (no progress for a while), so a prop
+   * that won't drop in can't pin the bot in place. Returns true if it gave up.
+   */
+  private checkStuck(dt: number, d: number): boolean {
+    if (d < this.bestDist - 0.25) {
+      this.bestDist = d;
+      this.stuckFor = 0;
+      return false;
+    }
+    this.stuckFor += dt;
+    if (this.stuckFor < 1.2) return false;
+    this.ignored.set(this.food!, this.clock + 12);
+    this.food = null;
+    this.bestDist = Infinity;
+    this.stuckFor = 0;
+    this.thinkIn = 0;
+    this.move.set(0, 0);
+    return true;
+  }
+
   private think(ctx: BotContext): void {
     const me = this.hole;
     const r = me.radius;
     this.prey = null;
+    const lastFood = this.food;
     this.food = null;
+    for (const [p, until] of this.ignored) if (until <= this.clock) this.ignored.delete(p);
 
     // 1. Flee from anything that could eat us.
     let fx = 0;
@@ -151,7 +190,7 @@ export class Bot {
     let best: Prop | null = null;
     let bestScore = 0;
     for (const p of ctx.props.grid.query(me.x, me.z, sense, this.nearby)) {
-      if (p.state !== 'idle' || p.radius >= r * FIT_RATIO * 0.97) continue;
+      if (p.state !== 'idle' || p.radius >= r * FIT_RATIO * 0.97 || this.ignored.has(p)) continue;
       const d = Math.hypot(p.x - me.x, p.z - me.z);
       const score = Math.pow(p.value, 0.7) / (d + r);
       if (score > bestScore) {
@@ -160,6 +199,10 @@ export class Bot {
       }
     }
     if (best) {
+      if (best !== lastFood) {
+        this.bestDist = Infinity;
+        this.stuckFor = 0;
+      }
       this.food = best;
       this.tx = best.x;
       this.tz = best.z;

@@ -54,6 +54,7 @@ export class UI {
   /** Where "Back" from settings goes. */
   private settingsReturn: Screen = 'menu';
   private toastTimer = 0;
+  private heroTimer = 0;
   private labels = new Map<Hole, HTMLElement>();
   private shownScore = -1;
   private shownTime = -1;
@@ -163,6 +164,21 @@ export class UI {
     this.countdownEl.classList.remove('hidden', 'pop');
     void this.countdownEl.offsetWidth; // restart the animation
     this.countdownEl.classList.add('pop');
+  }
+
+  /** Big center banner and edge flash for catching a superhero. */
+  heroBanner(points: number): void {
+    const banner = $('hero-banner');
+    const flash = $('hero-flash');
+    banner.querySelector('.hero-points')!.textContent = `+${points}`;
+    // Restart the animations even if one is still playing.
+    for (const el of [banner, flash]) {
+      el.classList.remove('hidden', 'play');
+      void el.offsetWidth;
+      el.classList.add('play');
+    }
+    clearTimeout(this.heroTimer);
+    this.heroTimer = window.setTimeout(() => banner.classList.add('hidden'), 2200);
   }
 
   toast(text: string, seconds = 2): void {

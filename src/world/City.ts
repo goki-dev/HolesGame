@@ -1,15 +1,23 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { chance, pick, range, shuffle, type Rand } from '../core/random';
-import { shapes } from './kinds';
-import type { Props } from './Props';
+import { OUTFITS } from '../game/rules';
+import { rollPerson, shapes } from './kinds';
+import { pickCar } from './objects';
+import type { Props, Walker } from './Props';
+import { walkerPose } from './walk';
 
 /** City layout, in world units. */
 export const BLOCK = 22;
 export const ROAD = 6;
-export const BLOCKS = 5;
+export const BLOCKS = 9;
 const SIDEWALK = 1.6;
 /** Ground texture resolution (pixels per side). */
-const TEX_SIZE = 2048;
+const TEX_SIZE = 3072;
+
+/** Everyday clutter, by where it shows up. */
+const SIDEWALK_THINGS = ['hydrant', 'trash', 'cone', 'bush', 'mailbox', 'newsbox', 'bike', 'planter', 'vending'] as const;
+const DOWNTOWN_THINGS = ['cardboard', 'woodcrate', 'barrel', 'bike', 'planter', 'vending', 'newsbox'] as const;
+const CARGO = ['cardboard', 'cardboard', 'woodcrate', 'barrel'] as const;
 
 type BlockType = 'downtown' | 'residential' | 'park' | 'plaza' | 'parking';
 
@@ -40,11 +48,11 @@ export class City {
     for (let i = 0; i <= BLOCKS; i++) this.roadLines.push(-this.half + ROAD / 2 + i * (BLOCK + ROAD));
 
     const types: BlockType[] = shuffle(rand, [
-      ...Array<BlockType>(6).fill('downtown'),
-      ...Array<BlockType>(8).fill('residential'),
-      ...Array<BlockType>(3).fill('park'),
-      ...Array<BlockType>(4).fill('plaza'),
-      ...Array<BlockType>(3).fill('parking'),
+      ...Array<BlockType>(18).fill('downtown'),
+      ...Array<BlockType>(26).fill('residential'),
+      ...Array<BlockType>(12).fill('park'),
+      ...Array<BlockType>(12).fill('plaza'),
+      ...Array<BlockType>(12).fill('parking'),
     ]);
     const mid = Math.floor(BLOCKS / 2);
     for (let i = 0; i < BLOCKS; i++) {
@@ -60,6 +68,8 @@ export class City {
     for (const b of this.blocks) this.fillBlock(b);
     this.fillStreets();
     for (const b of this.blocks) this.fillSidewalks(b);
+    // People last: they skip the overlap check, so they'd block other props.
+    for (const b of this.blocks) this.addPeople(b);
 
     this.groundTexture = this.paintGround();
   }
@@ -77,7 +87,7 @@ export class City {
 
   private put(kind: keyof typeof shapes, x: number, z: number, yaw = this.rand() * Math.PI * 2, gap?: number): boolean {
     const make = shapes[kind] as (r: Rand) => ReturnType<typeof shapes.cone>;
-    return this.props.tryAdd(kind, x, z, yaw, make(this.rand), gap);
+    return !!this.props.tryAdd(kind, x, z, yaw, make(this.rand), gap);
   }
 
   private fillBlock(b: Block): void {
@@ -112,7 +122,7 @@ export class City {
         }
         for (let i = 0; i < 8; i++) {
           const [x, z] = randomInside(0.6);
-          this.put(chance(r, 0.6) ? 'crate' : 'trash', x, z);
+          this.put(chance(r, 0.7) ? pick(r, DOWNTOWN_THINGS) : 'trash', x, z);
         }
         break;
       }
@@ -124,7 +134,7 @@ export class City {
           const yaw = i < 2 ? Math.PI : 0;
           const back = i < 2 ? 0.8 : -0.8;
           this.props.tryAdd('house', x, z + back, yaw, shapes.house(r, w, d, range(r, 2.4, 3)));
-          this.put('car', x + range(r, -3, 3), z - back * 4.2, chance(r, 0.5) ? 0 : Math.PI);
+          this.put(pickCar(r), x + range(r, -3, 3), z - back * 4.2, chance(r, 0.5) ? 0 : Math.PI);
           this.put(chance(r, 0.5) ? 'oak' : 'pine', x + pick(r, [-3.4, 3.4]), z + range(r, -3, 3));
           for (let k = 0; k < 3; k++) this.put('bush', x + range(r, -4, 4), z + range(r, -4, 4));
         });
@@ -158,7 +168,7 @@ export class City {
         }
         for (let c = 0; c < 3; c++) {
           const [x, z] = randomInside(2);
-          for (let k = 0; k < 6; k++) this.put('crate', x + range(r, -1.6, 1.6), z + range(r, -1.6, 1.6));
+          for (let k = 0; k < 6; k++) this.put(pick(r, CARGO), x + range(r, -1.6, 1.6), z + range(r, -1.6, 1.6));
         }
         for (let i = 0; i < 4; i++) {
           const [x, z] = randomInside(1);
@@ -170,7 +180,7 @@ export class City {
         for (const rowZ of [-4.5, 4.5]) {
           for (let k = 0; k < 6; k++) {
             if (!chance(r, 0.8)) continue;
-            this.put('car', cx - 7 + k * 2.8, cz + rowZ, chance(r, 0.5) ? 0 : Math.PI);
+            this.put(pickCar(r), cx - 7 + k * 2.8, cz + rowZ, chance(r, 0.5) ? 0 : Math.PI);
           }
         }
         if (chance(r, 0.5)) this.put('bus', cx, cz, Math.PI / 2);
@@ -192,14 +202,14 @@ export class City {
           for (let t = a + 2.5; t < b - 2.5; t += 5.2) {
             if (!chance(r, 0.28)) continue;
             const yawFlip = chance(r, 0.5) ? 0 : Math.PI;
-            this.put('car', line + side * 1.9, t, yawFlip); // vertical road
-            if (chance(r, 0.28)) this.put('car', t, line + side * 1.9, Math.PI / 2 + yawFlip); // horizontal
+            this.put(pickCar(r), line + side * 1.9, t, yawFlip); // vertical road
+            if (chance(r, 0.28)) this.put(pickCar(r), t, line + side * 1.9, Math.PI / 2 + yawFlip); // horizontal
           }
         }
       }
     }
 
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 22; i++) {
       const line = pick(r, lanes);
       const t = range(r, -this.half + 10, this.half - 10);
       const side = pick(r, [-1, 1]);
@@ -208,12 +218,46 @@ export class City {
     }
 
     // Road works: short lines of cones.
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 44; i++) {
       const p = this.randomRoadPoint(r);
       const vertical = lanes.includes(p.x);
       for (let k = 0; k < 5; k++) {
         if (vertical) this.put('cone', p.x + 1, p.z + k * 1.1);
         else this.put('cone', p.x + k * 1.1, p.z + 1);
+      }
+    }
+  }
+
+  /** A few people walking laps of the block's sidewalk; busier blocks get more. */
+  private addPeople(b: Block): void {
+    const r = this.rand;
+    const busy = b.type === 'downtown' || b.type === 'plaza' ? 7 : b.type === 'park' ? 6 : 4;
+    const inset = SIDEWALK / 2;
+    const side = BLOCK - inset * 2;
+    const pose = { x: 0, z: 0, yaw: 0 };
+    for (let i = 0; i < busy; i++) {
+      const walker: Walker = {
+        x0: b.x0 + inset,
+        z0: b.z0 + inset,
+        side,
+        t: r() * side * 4,
+        dir: chance(r, 0.5) ? 1 : -1,
+        speed: 0,
+        turnIn: range(r, 3, 12),
+        t0: 0,
+        dir0: 1,
+      };
+      walker.t0 = walker.t;
+      walker.dir0 = walker.dir;
+      walkerPose(walker, pose);
+      let roll = r();
+      const outfit = OUTFITS.find((o) => (roll -= o.share) < 0) ?? OUTFITS[OUTFITS.length - 1];
+      const { kind, shape } = rollPerson(r, outfit.look);
+      const p = this.props.tryAdd(kind, pose.x, pose.z, pose.yaw, shape, null);
+      if (p) {
+        p.walker = walker;
+        p.anim = r() * Math.PI * 2;
+        p.value *= outfit.bonus;
       }
     }
   }
@@ -233,7 +277,7 @@ export class City {
       }
       for (let k = 0; k < 3; k++) {
         const t = range(r, 0.05, 0.95);
-        const kind = pick(r, ['hydrant', 'trash', 'cone', 'bush', 'crate'] as const);
+        const kind = pick(r, SIDEWALK_THINGS);
         this.put(kind, ax + (bx - ax) * t, az + (bz - az) * t, undefined, 0.05);
       }
     }

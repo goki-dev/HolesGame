@@ -33,7 +33,8 @@ export interface Prop {
   height: number;
   /** How much a hole grows from swallowing this. */
   value: number;
-  color: Color | null;
+  /** Per-instance colors for tinted parts, by slot. */
+  colors: Color[] | null;
   state: PropState;
   // Falling state; offsets are relative to the hole that is swallowing it.
   ox: number;
@@ -41,15 +42,41 @@ export interface Prop {
   vy: number;
   tilt: number;
   tiltAxis: Vector3;
+  /** Animation clock (radians), used by kinds with a pose function. */
+  anim: number;
+  /** Set for props that walk around (people). */
+  walker: Walker | null;
 }
+
+/**
+ * A prop that walks laps of a rectangular loop (a block's sidewalk).
+ * Position along the loop is `t`, from 0 to 4·side.
+ */
+export interface Walker {
+  x0: number;
+  z0: number;
+  side: number;
+  t: number;
+  /** +1 or -1 around the loop. */
+  dir: number;
+  /** Current speed in units per second (animation uses it too). */
+  speed: number;
+  /** Seconds until it may turn around on its own. */
+  turnIn: number;
+  t0: number;
+  dir0: number;
+}
+
+/** Returns a part's local transform for the prop's current pose, or null to use the static one. */
+export type PoseFn = (part: number, p: Prop) => Matrix4 | null;
 
 export interface PartDef {
   geometry: BufferGeometry;
   material: Material;
   /** Transform of this part relative to the prop's base. */
   local: Matrix4;
-  /** Gets the per-instance color. */
-  tint?: boolean;
+  /** Gets a per-instance color: true for slot 0, or a slot number into Shape.colors. */
+  tint?: boolean | number;
 }
 
 /** Size and look of one prop before it is placed. */
@@ -58,6 +85,8 @@ export interface Shape {
   radius: number;
   height: number;
   color?: Color;
+  /** Several per-instance colors (slot 0 is the same as `color`). */
+  colors?: Color[];
 }
 
 /** A type of prop: one InstancedMesh per part, sharing instance indices. */
@@ -68,6 +97,7 @@ export class PropKind {
   constructor(
     readonly name: string,
     readonly parts: PartDef[],
+    readonly pose: PoseFn | null = null,
   ) {}
 
   build(): void {
@@ -100,17 +130,23 @@ export class Props {
   private readonly dirty = new Set<InstancedMesh>();
   private readonly nearby: Prop[] = [];
 
-  define(name: string, parts: PartDef[]): void {
-    this.kinds.set(name, new PropKind(name, parts));
+  define(name: string, parts: PartDef[], pose: PoseFn | null = null): void {
+    this.kinds.set(name, new PropKind(name, parts, pose));
   }
 
-  /** Place a prop unless it overlaps one already placed. Returns whether it was added. */
-  tryAdd(kind: string, x: number, z: number, yaw: number, shape: Shape, gap = 0.15): boolean {
+  /**
+   * Place a prop unless it overlaps one already placed (pass gap = null to
+   * skip that check, e.g. for people who walk around anyway).
+   * Returns the prop, or null if it didn't fit.
+   */
+  tryAdd(kind: string, x: number, z: number, yaw: number, shape: Shape, gap: number | null = 0.15): Prop | null {
     const k = this.kinds.get(kind);
     if (!k) throw new Error(`Unknown prop kind: ${kind}`);
 
-    for (const o of this.grid.query(x, z, shape.radius + this.maxRadius + gap, this.nearby)) {
-      if (Math.hypot(o.x - x, o.z - z) < o.radius + shape.radius + gap) return false;
+    if (gap !== null) {
+      for (const o of this.grid.query(x, z, shape.radius + this.maxRadius + gap, this.nearby)) {
+        if (Math.hypot(o.x - x, o.z - z) < o.radius + shape.radius + gap) return null;
+      }
     }
 
     const p: Prop = {
@@ -127,19 +163,21 @@ export class Props {
       height: shape.height,
       // Roughly volume, flattened so huge buildings don't dwarf everything else.
       value: Math.pow(shape.radius * shape.radius * shape.height, 0.8),
-      color: shape.color ?? null,
+      colors: shape.colors ?? (shape.color ? [shape.color] : null),
       state: 'idle',
       ox: 0,
       oz: 0,
       vy: 0,
       tilt: 0,
       tiltAxis: new Vector3(1, 0, 0),
+      anim: 0,
+      walker: null,
     };
     k.items.push(p);
     this.all.push(p);
     this.grid.insert(p, x, z);
     this.maxRadius = Math.max(this.maxRadius, p.radius);
-    return true;
+    return p;
   }
 
   /** Create the instanced meshes. Call once after all props are added. */
@@ -149,9 +187,12 @@ export class Props {
       for (const mesh of kind.meshes) this.group.add(mesh);
       for (const p of kind.items) {
         this.write(p);
-        if (p.color) {
-          kind.parts.forEach((part, i) => part.tint && kind.meshes[i].setColorAt(p.index, p.color!));
-        }
+        if (!p.colors) continue;
+        kind.parts.forEach((part, i) => {
+          if (part.tint === undefined || part.tint === false) return;
+          const c = p.colors![part.tint === true ? 0 : part.tint];
+          if (c) kind.meshes[i].setColorAt(p.index, c);
+        });
       }
     }
     this.flush();
@@ -167,6 +208,10 @@ export class Props {
       p.y = 0;
       p.vy = 0;
       p.tilt = 0;
+      if (p.walker) {
+        p.walker.t = p.walker.t0;
+        p.walker.dir = p.walker.dir0;
+      }
       this.grid.insert(p, p.x, p.z);
       this.write(p);
     }
@@ -178,9 +223,10 @@ export class Props {
     _q.setFromAxisAngle(UP, p.yaw);
     if (p.tilt !== 0) _q.premultiply(_qt.setFromAxisAngle(p.tiltAxis, p.tilt));
     _m.compose(_pos.set(p.x, p.y, p.z), _q, p.scale);
-    const { meshes, parts } = p.kind;
+    const { meshes, parts, pose } = p.kind;
     for (let i = 0; i < meshes.length; i++) {
-      meshes[i].setMatrixAt(p.index, _part.multiplyMatrices(_m, parts[i].local));
+      const local = (pose && pose(i, p)) || parts[i].local;
+      meshes[i].setMatrixAt(p.index, _part.multiplyMatrices(_m, local));
       this.dirty.add(meshes[i]);
     }
   }

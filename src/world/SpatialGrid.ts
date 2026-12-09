@@ -32,6 +32,13 @@ export class SpatialGrid<T> {
     }
   }
 
+  /** Update an item's cell after it moved from (ox, oz) to (nx, nz). */
+  move(item: T, ox: number, oz: number, nx: number, nz: number): void {
+    if (this.keyAt(ox, oz) === this.keyAt(nx, nz)) return;
+    this.remove(item, ox, oz);
+    this.insert(item, nx, nz);
+  }
+
   /** Fills `out` with every item in cells overlapping the circle. Clears `out` first. */
   query(x: number, z: number, radius: number, out: T[]): T[] {
     out.length = 0;

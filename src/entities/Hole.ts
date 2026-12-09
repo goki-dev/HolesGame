@@ -21,6 +21,8 @@ export const HOLE_STENCIL_REF = 1;
 
 /** Pit depth at radius 1. Scales with the hole. */
 const PIT_DEPTH = 4;
+/** How close to the map edge a hole's center may go. */
+const EDGE_REACH = 0.4;
 /** Seconds the shrink-away animation takes when a hole is eaten. */
 const DEATH_TIME = 0.35;
 
@@ -78,6 +80,8 @@ export class Hole {
   respawnIn = 0;
   /** Multiplier on top speed (bots use it for difficulty). */
   speedFactor = 1;
+  /** Multiplier on mass gained (bots use it for difficulty). */
+  gainFactor = 1;
   /** Who ate this hole last. */
   eatenBy: Hole | null = null;
 
@@ -181,7 +185,7 @@ export class Hole {
   }
 
   addMass(value: number): void {
-    this.mass += value;
+    this.mass += value * this.gainFactor;
     this.targetRadius = Math.sqrt(START_RADIUS ** 2 + GROWTH * this.mass);
     // Rim "gulp": a bigger kick for bigger bites relative to our size.
     this.pulse = Math.min(1, this.pulse + 0.25 + value / (this.mass + 5));
@@ -222,7 +226,9 @@ export class Hole {
     p.x += this.velocity.x * dt;
     p.z += this.velocity.y * dt;
 
-    const limit = halfSize - this.radius;
+    // The center may go right up to the map edge (the hole hangs over it),
+    // so props parked against the border can still be centered and swallowed.
+    const limit = halfSize - EDGE_REACH;
     if (p.x < -limit || p.x > limit) {
       p.x = Math.max(-limit, Math.min(limit, p.x));
       this.velocity.x = 0;

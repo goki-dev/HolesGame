@@ -1,4 +1,4 @@
-import { Vector2, type Scene } from 'three';
+import { Color, Vector2, type Scene } from 'three';
 import type { CameraRig } from '../core/CameraRig';
 import type { Input } from '../core/Input';
 import type { Quality } from '../core/Quality';
@@ -7,6 +7,7 @@ import { progress, saveProgress, settings } from '../core/Settings';
 import type { Sound } from '../core/Sound';
 import { Hole } from '../entities/Hole';
 import type { Particles } from '../fx/Particles';
+import { PeopleSystem } from '../systems/PeopleSystem';
 import { SwallowSystem } from '../systems/SwallowSystem';
 import type { UI } from '../ui/UI';
 import type { Prop } from '../world/Props';
@@ -24,6 +25,9 @@ import {
   scoreOf,
 } from './rules';
 import { BOT_COLORS, BOT_NAMES, SKINS, skinById, type Skin } from './skins';
+
+const HERO_RED = new Color(0xd3202c);
+const HERO_BLUE = new Color(0x2f6bff);
 
 export type GameState = 'menu' | 'countdown' | 'playing' | 'paused' | 'over';
 
@@ -54,6 +58,7 @@ export class Game {
 
   private bots: Bot[] = [];
   private readonly swallow: SwallowSystem;
+  private readonly people: PeopleSystem;
   private readonly rand = Math.random;
   private timeLeft = 0;
   private countdown = 0;
@@ -68,6 +73,7 @@ export class Game {
 
   constructor(private readonly d: GameDeps) {
     this.swallow = new SwallowSystem(d.world.props);
+    this.people = new PeopleSystem(d.world.props);
     this.swallow.onSwallow = (hole, prop) => this.onSwallow(hole, prop);
   }
 
@@ -160,6 +166,12 @@ export class Game {
 
   update(dt: number, time: number): void {
     const { rig, ui } = this.d;
+
+    // People keep walking in every state but pause (the menu looks alive too).
+    if (this.state !== 'paused') {
+      this.people.update(dt, this.holes);
+      this.d.world.props.flush();
+    }
 
     switch (this.state) {
       case 'menu':
@@ -380,11 +392,29 @@ export class Game {
     const near = Math.hypot(hole.x - rig.focusX, hole.z - rig.focusZ) < 35 * Math.max(1, rig.zoomLevel);
     if (near) fx.rimBurst(hole.x, hole.z, hole.radius, hole.color, Math.min(14, 2 + Math.round(prop.value * 0.6)));
 
-    if (hole !== player) return;
+    const hero = prop.kind.name === 'hero';
+    if (hole !== player) {
+      // Let the player know a rival got one.
+      if (hero) this.d.ui.toast(`${hole.name} caught a superhero!`, 1.6);
+      return;
+    }
     this.combo++;
     this.comboTimer = COMBO_WINDOW;
-    this.pendingValue += prop.value;
-    sound.swallow(prop.value, this.combo, true);
+    if (hero) {
+      // The rarest catch gets the full show: banner, edge flash, fanfare, confetti.
+      this.d.ui.heroBanner(scoreOf(prop.value));
+      sound.hero();
+      fx.explode(player.x, player.z, player.radius, HERO_RED, 24);
+      fx.explode(player.x, player.z, player.radius, HERO_BLUE, 24);
+      rig.shake(0.5);
+    } else if (prop.kind.name === 'police') {
+      // Bonus catch: its own pop and sound instead of joining the running "+N".
+      this.d.ui.floatText(`COP! +${scoreOf(prop.value)}`, player.x, player.z - player.radius * 1.4, rig.camera, '#5fb0ff');
+      sound.police();
+    } else {
+      this.pendingValue += prop.value;
+      sound.swallow(prop.value, this.combo, true);
+    }
     if (prop.value > 3) rig.shake(Math.min(0.45, prop.value / (player.mass + 10)));
   }
 

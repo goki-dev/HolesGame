@@ -1,5 +1,4 @@
 import {
-  BoxGeometry,
   Group,
   KeepStencilOp,
   Mesh,
@@ -69,12 +68,15 @@ export class World {
     return ground;
   }
 
+  /**
+   * A flat curb band around the city (not a raised wall), so a hole that
+   * hangs over the edge cuts cleanly through it like any other ground.
+   */
   private makeBorder(size: number): Group {
     const border = new Group();
-    const mat = new MeshStandardMaterial({ color: 0x8a8f9c, roughness: 0.8 });
-    const h = 1;
-    const t = 1.5;
-    const long = new BoxGeometry(size + t * 2, h, t);
+    const mat = new MeshStandardMaterial({ color: 0x8a8f9c, roughness: 0.8, ...HOLE_STENCIL_TEST });
+    const t = 2;
+    const long = new PlaneGeometry(size + t * 2, t).rotateX(-Math.PI / 2);
     const sides: [number, number, number][] = [
       [0, -(size / 2 + t / 2), 0],
       [0, size / 2 + t / 2, 0],
@@ -82,13 +84,13 @@ export class World {
       [size / 2 + t / 2, 0, Math.PI / 2],
     ];
     for (const [x, z, rot] of sides) {
-      const wall = new Mesh(long, mat);
-      wall.position.set(x, h / 2, z);
-      wall.rotation.y = rot;
-      wall.receiveShadow = true;
-      border.add(wall);
+      const band = new Mesh(long, mat);
+      band.position.set(x, -0.02, z);
+      band.rotation.y = rot;
+      band.receiveShadow = true;
+      border.add(band);
     }
-    // Grass beyond the walls so big holes near the edge don't look into the void.
+    // Grass beyond the border so holes at the edge don't look into the void.
     const outside = new Mesh(
       new PlaneGeometry(size * 6, size * 6),
       new MeshStandardMaterial({ color: 0x6fae5f, roughness: 1, ...HOLE_STENCIL_TEST }),

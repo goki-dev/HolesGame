@@ -27,7 +27,7 @@ import {
 import { BOT_COLORS, BOT_NAMES, SKINS, skinById, type Skin } from './skins';
 
 const HERO_RED = new Color(0xd3202c);
-const HERO_TEAL = new Color(0x2bc4ad);
+const HERO_GOLD = new Color(0xffd23f);
 
 export type GameState = 'menu' | 'countdown' | 'playing' | 'paused' | 'over';
 
@@ -405,7 +405,7 @@ export class Game {
       this.d.ui.heroBanner(scoreOf(prop.value));
       sound.hero();
       fx.explode(player.x, player.z, player.radius, HERO_RED, 24);
-      fx.explode(player.x, player.z, player.radius, HERO_TEAL, 24);
+      fx.explode(player.x, player.z, player.radius, HERO_GOLD, 24);
       rig.shake(0.5);
     } else if (prop.kind.name === 'police') {
       // Bonus catch: its own pop and sound instead of joining the running "+N".

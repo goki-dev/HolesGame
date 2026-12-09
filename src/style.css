@@ -605,9 +605,9 @@ h2 {
   translate: -50% -50%;
   padding: 14px 34px 16px;
   border-radius: 22px;
-  background: linear-gradient(135deg, #1f7a6e 0%, #1f7a6e 48%, #c0161f 52%, #c0161f 100%);
+  background: linear-gradient(135deg, #e3232d 0%, #b0121b 55%, #6e0a10 100%);
   border: 4px solid #fff;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 40px rgba(40, 220, 190, 0.55);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 40px rgba(255, 50, 60, 0.65);
   display: flex;
   align-items: center;
   gap: 18px;
@@ -658,7 +658,7 @@ h2 {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  box-shadow: inset 0 0 90px 30px rgba(230, 30, 50, 0.8), inset 0 0 200px 60px rgba(30, 170, 150, 0.6);
+  box-shadow: inset 0 0 90px 30px rgba(230, 30, 50, 0.8), inset 0 0 200px 60px rgba(255, 190, 60, 0.45);
 }
 #hero-flash.play {
   animation: hero-flash 1.1s ease-out forwards;

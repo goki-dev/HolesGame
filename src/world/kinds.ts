@@ -237,23 +237,24 @@ function definePeople(props: Props, box: BoxGeometry): void {
     part(new CylinderGeometry(0.21, 0.21, 0.03, 14), hat, T(0, 1.56, 0.02)),
   ]));
 
-  // Costumed hero fans: teal armored suit, silver chest plate and belt,
-  // helmet with big red faceted eyes and a gold crest.
-  const teal = mat(0x1f7a6e, { roughness: 0.45, metalness: 0.2 });
-  const darkSuit = mat(0x142a28, { roughness: 0.6 });
+  // Costumed hero fans: red armored suit, silver chest plate and belt,
+  // red helmet with a black visor, glowing faceted eyes and a gold crest.
+  const heroRed = mat(0xd81e28, { roughness: 0.4, metalness: 0.2 });
+  const darkRed = mat(0x5a0a0f, { roughness: 0.6 });
   const silver = mat(0xc9d3d6, { roughness: 0.3, metalness: 0.7 });
-  const bugEye = mat(0xe01b24, { roughness: 0.2, emissive: 0x700008, metalness: 0.3 });
+  const visor = mat(0x160406, { roughness: 0.3 });
+  const bugEye = mat(0xff3b30, { roughness: 0.2, emissive: 0x900810, metalness: 0.3 });
   const crest = mat(0xffd23f, { roughness: 0.3, metalness: 0.6, emissive: 0x332200 });
   const eyeBall = new SphereGeometry(1, 10, 8);
-  define('hero', body(darkSuit, teal, teal, [
+  define('hero', body(darkRed, heroRed, heroRed, [
     part(box, silver, TS(0, 1.18, 0.02, 0.42, 0.24, 0.24)),
     part(box, silver, TS(0, 0.8, 0, 0.42, 0.08, 0.24)),
     part(box, crest, TS(0, 0.8, 0.125, 0.09, 0.07, 0.02)),
-    part(eyeBall, bugEye, TS(-0.07, 1.52, 0.1, 0.075, 0.05, 0.06)),
-    part(eyeBall, bugEye, TS(0.07, 1.52, 0.1, 0.075, 0.05, 0.06)),
-    part(box, crest, TS(0, 1.42, 0.115, 0.05, 0.04, 0.02)),
+    part(box, visor, TS(0, 1.52, 0.09, 0.27, 0.09, 0.08)),
+    part(eyeBall, bugEye, TS(-0.07, 1.525, 0.12, 0.065, 0.04, 0.04)),
+    part(eyeBall, bugEye, TS(0.07, 1.525, 0.12, 0.065, 0.04, 0.04)),
     part(box, crest, TS(0, 1.64, 0.09, 0.06, 0.07, 0.03)),
-  ], teal));
+  ], heroRed));
 }
 
 export type Look = 'office' | 'casual' | 'police' | 'chef' | 'engineer' | 'hero';

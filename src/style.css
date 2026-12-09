@@ -605,9 +605,9 @@ h2 {
   translate: -50% -50%;
   padding: 14px 34px 16px;
   border-radius: 22px;
-  background: linear-gradient(135deg, #e3232d 0%, #b0121b 55%, #6e0a10 100%);
+  background: linear-gradient(135deg, #2f6bff 0%, #1f48b8 55%, #122b70 100%);
   border: 4px solid #fff;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 40px rgba(255, 50, 60, 0.65);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 40px rgba(60, 120, 255, 0.65);
   display: flex;
   align-items: center;
   gap: 18px;

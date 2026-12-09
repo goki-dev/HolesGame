@@ -238,12 +238,12 @@ function definePeople(props: Props, box: BoxGeometry): void {
   ]));
 
   // Costumed hero fans: red armored suit, silver chest plate and belt,
-  // red helmet with a black visor, glowing faceted eyes and a gold crest.
+  // red helmet with a black visor, white faceted eyes and a gold crest.
   const heroRed = mat(0xd81e28, { roughness: 0.4, metalness: 0.2 });
   const darkRed = mat(0x5a0a0f, { roughness: 0.6 });
   const silver = mat(0xc9d3d6, { roughness: 0.3, metalness: 0.7 });
   const visor = mat(0x160406, { roughness: 0.3 });
-  const bugEye = mat(0xff3b30, { roughness: 0.2, emissive: 0x900810, metalness: 0.3 });
+  const bugEye = mat(0xffffff, { roughness: 0.2, emissive: 0x555555 });
   const crest = mat(0xffd23f, { roughness: 0.3, metalness: 0.6, emissive: 0x332200 });
   const eyeBall = new SphereGeometry(1, 10, 8);
   define('hero', body(darkRed, heroRed, heroRed, [

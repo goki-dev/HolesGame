@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   AlwaysStencilFunc,
   BackSide,
   CanvasTexture,
@@ -23,6 +24,10 @@ export const HOLE_STENCIL_REF = 1;
 const PIT_DEPTH = 4;
 /** How close to the map edge a hole's center may go. */
 const EDGE_REACH = 0.4;
+/** Swirling streaks that flow from the rim down into the middle. */
+const FLOW_STREAKS = 9;
+/** How many times a second a streak makes its way from the rim to the middle. */
+const FLOW_SPEED = 0.45;
 /** Seconds the shrink-away animation takes when a hole is eaten. */
 const DEATH_TIME = 0.35;
 
@@ -32,6 +37,7 @@ let shared: {
   wall: CylinderGeometry;
   ring: RingGeometry;
   innerRing: RingGeometry;
+  streak: RingGeometry;
   maskMat: MeshBasicMaterial;
   wallMat: MeshBasicMaterial;
   floorMat: MeshBasicMaterial;
@@ -44,6 +50,8 @@ function getShared() {
     wall: new CylinderGeometry(1, 1, PIT_DEPTH, 64, 1, true),
     ring: new RingGeometry(1, 1.08, 64).rotateX(-Math.PI / 2),
     innerRing: new RingGeometry(0.96, 1.0, 64).rotateX(-Math.PI / 2),
+    // A curved streak: a short piece of a thin ring.
+    streak: new RingGeometry(0.9, 0.97, 20, 1, 0, 1.1).rotateX(-Math.PI / 2),
     maskMat: new MeshBasicMaterial({
       colorWrite: false,
       depthWrite: false,
@@ -94,6 +102,7 @@ export class Hole {
   private pulse = 0;
   private deathT = 0;
   private hue = 0;
+  private readonly streaks: { mesh: Mesh; mat: MeshBasicMaterial; phase: number; angle: number }[] = [];
 
   /** Base speed in world units per second at radius 1. */
   private readonly baseSpeed = 9 * 0.6; // 40% slower than it used to be
@@ -122,6 +131,14 @@ export class Hole {
     this.rim.position.y = 0.01;
 
     this.group.add(mask, wall, floor, this.rim);
+    // Faint streaks swirling inwards, just under the lip.
+    for (let i = 0; i < FLOW_STREAKS; i++) {
+      const mat = new MeshBasicMaterial({ color: 0xa8b8ff, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending });
+      const mesh = new Mesh(s.streak, mat);
+      mesh.position.y = -0.02;
+      this.group.add(mesh);
+      this.streaks.push({ mesh, mat, phase: i / FLOW_STREAKS, angle: (i * 2.4) % (Math.PI * 2) });
+    }
     this.setSkin(skin);
     this.applyRadius();
   }
@@ -239,6 +256,19 @@ export class Hole {
     }
 
     this.updateRim(dt, time);
+    this.updateFlow(dt);
+  }
+
+  /** Each streak shrinks from the rim to the middle, turning as it goes, then starts again. */
+  private updateFlow(dt: number): void {
+    for (const st of this.streaks) {
+      st.phase = (st.phase + dt * FLOW_SPEED) % 1;
+      const k = st.phase;
+      st.mesh.scale.setScalar(1 - k * 0.9);
+      st.mesh.rotation.y = st.angle + k * 2.6;
+      // Fade in at the rim and out near the middle.
+      st.mat.opacity = Math.sin(k * Math.PI) * 0.45;
+    }
   }
 
   private updateRim(dt: number, time: number): void {
@@ -273,18 +303,19 @@ export class Hole {
   dispose(): void {
     this.rimMat.dispose();
     this.innerMat.dispose();
+    for (const st of this.streaks) st.mat.dispose();
   }
 }
 
-/** Pit wall: dark gray at the lip fading to black at the bottom. */
+/** Pit wall: black, with only a hint of colour right at the lip. */
 function makeWallTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   const g = ctx.createLinearGradient(0, 0, 0, 256); // canvas top = top of the wall
-  g.addColorStop(0, '#3a3e4a');
-  g.addColorStop(0.35, '#15171d');
+  g.addColorStop(0, '#101218');
+  g.addColorStop(0.15, '#000000');
   g.addColorStop(1, '#000000');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 4, 256);

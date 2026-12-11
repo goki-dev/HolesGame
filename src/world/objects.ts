@@ -233,7 +233,8 @@ export function defineStreetObjects(props: Props): void {
   props.define('barrel', [
     { geometry: drum, material: tint, local: T(0, 0.45, 0), tint: true },
     {
-      geometry: merge([0.06, 0.32, 0.58, 0.88].map((y): Piece => [new CylinderGeometry(0.315, 0.315, 0.04, 16), T(0, y, 0)])),
+      // The top ring sits a little below the lid: level with it, the two lids flickered.
+      geometry: merge([0.06, 0.32, 0.58, 0.83].map((y): Piece => [new CylinderGeometry(0.315, 0.315, 0.04, 16), T(0, y, 0)])),
       material: metal,
       local: flat,
     },

@@ -96,7 +96,7 @@ export class Hole {
   private hue = 0;
 
   /** Base speed in world units per second at radius 1. */
-  private readonly baseSpeed = 9;
+  private readonly baseSpeed = 9 * 0.6; // 40% slower than it used to be
   /** How quickly velocity reaches the target (higher = snappier). */
   private readonly response = 10;
   /** How quickly the radius catches up after swallowing. */

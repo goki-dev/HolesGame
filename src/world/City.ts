@@ -19,7 +19,7 @@ const SIDEWALK_THINGS = ['hydrant', 'trash', 'cone', 'bush', 'mailbox', 'newsbox
 const DOWNTOWN_THINGS = ['cardboard', 'woodcrate', 'barrel', 'bike', 'planter', 'vending', 'newsbox'] as const;
 const CARGO = ['cardboard', 'cardboard', 'woodcrate', 'barrel'] as const;
 
-type BlockType = 'downtown' | 'residential' | 'park' | 'plaza' | 'parking';
+type BlockType = 'downtown' | 'residential' | 'park' | 'plaza' | 'parking' | 'industrial';
 
 interface Block {
   type: BlockType;
@@ -48,11 +48,12 @@ export class City {
     for (let i = 0; i <= BLOCKS; i++) this.roadLines.push(-this.half + ROAD / 2 + i * (BLOCK + ROAD));
 
     const types: BlockType[] = shuffle(rand, [
-      ...Array<BlockType>(18).fill('downtown'),
-      ...Array<BlockType>(26).fill('residential'),
-      ...Array<BlockType>(12).fill('park'),
-      ...Array<BlockType>(12).fill('plaza'),
-      ...Array<BlockType>(12).fill('parking'),
+      ...Array<BlockType>(16).fill('downtown'),
+      ...Array<BlockType>(22).fill('residential'),
+      ...Array<BlockType>(11).fill('park'),
+      ...Array<BlockType>(10).fill('plaza'),
+      ...Array<BlockType>(10).fill('parking'),
+      ...Array<BlockType>(11).fill('industrial'),
     ]);
     const mid = Math.floor(BLOCKS / 2);
     for (let i = 0; i < BLOCKS; i++) {
@@ -109,16 +110,28 @@ export class City {
     switch (b.type) {
       case 'downtown': {
         if (chance(r, 0.35)) {
+          // One big building filling the block: a plain block, a stepped skyscraper or a glass tower.
           const w = range(r, 12, 15.5);
           const d = range(r, 12, 15.5);
-          this.props.tryAdd('building', cx, cz, 0, shapes.building(r, w, d, range(r, 26, 40)));
+          const k = r();
+          if (k < 0.34) this.props.tryAdd('building', cx, cz, 0, shapes.building(r, w, d, range(r, 26, 40)));
+          else if (k < 0.67) this.props.tryAdd('tower', cx, cz, 0, shapes.tower(r, w, d, range(r, 34, 50)));
+          else this.props.tryAdd('glasstower', cx, cz, 0, shapes.glasstower(r, w * 0.9, d * 0.9, range(r, 30, 46)));
         } else {
-          for (const [x, z] of lots) {
-            if (!chance(r, 0.85)) continue;
+          lots.forEach(([x, z], i) => {
+            if (!chance(r, 0.85)) return;
             const w = range(r, 6, 8.4);
             const d = range(r, 6, 8.4);
-            this.props.tryAdd('building', x, z, 0, shapes.building(r, w, d, range(r, 8, 20)));
-          }
+            const k = r();
+            if (k < 0.35) this.props.tryAdd('building', x, z, 0, shapes.building(r, w, d, range(r, 8, 20)));
+            else if (k < 0.6) this.props.tryAdd('apartment', x, z, 0, shapes.apartment(r, w, d, range(r, 9, 16)));
+            else if (k < 0.78) this.props.tryAdd('glasstower', x, z, 0, shapes.glasstower(r, w * 0.9, d * 0.9, range(r, 14, 24)));
+            else {
+              // A shop facing the street on the outer side of the block.
+              const yaw = i < 2 ? Math.PI : 0;
+              this.props.tryAdd('shop', x, z, yaw, shapes.shop(r, range(r, 5, 6.5), range(r, 4.5, 5.5), range(r, 3.4, 4.4)));
+            }
+          });
         }
         for (let i = 0; i < 8; i++) {
           const [x, z] = randomInside(0.6);
@@ -133,7 +146,8 @@ export class City {
           // Face the street on the outer side of the block.
           const yaw = i < 2 ? Math.PI : 0;
           const back = i < 2 ? 0.8 : -0.8;
-          this.props.tryAdd('house', x, z + back, yaw, shapes.house(r, w, d, range(r, 2.4, 3)));
+          if (chance(r, 0.15)) this.props.tryAdd('shop', x, z + back, yaw, shapes.shop(r, w, d, range(r, 2.8, 3.4)));
+          else this.props.tryAdd('house', x, z + back, yaw, shapes.house(r, w, d, range(r, 2.4, 3)));
           this.put(pickCar(r), x + range(r, -3, 3), z - back * 4.2, chance(r, 0.5) ? 0 : Math.PI);
           this.put(chance(r, 0.5) ? 'oak' : 'pine', x + pick(r, [-3.4, 3.4]), z + range(r, -3, 3));
           for (let k = 0; k < 3; k++) this.put('bush', x + range(r, -4, 4), z + range(r, -4, 4));
@@ -173,6 +187,31 @@ export class City {
         for (let i = 0; i < 4; i++) {
           const [x, z] = randomInside(1);
           this.put(pick(r, ['bench', 'trash', 'cone', 'lamp'] as const), x, z);
+        }
+        break;
+      }
+      case 'industrial': {
+        // One or two long warehouses, with crates and barrels piled in the yard.
+        // Props only know their footprint as a circle, so two long sheds side by side would
+        // "overlap": they skip the check (the boxes themselves are well apart).
+        const two = chance(r, 0.5);
+        const spots = two ? [cz - inner / 4, cz + inner / 4] : [cz - 3];
+        spots.forEach((z, k) => {
+          const w = range(r, 13, 16);
+          const d = two ? range(r, 6.5, 7.5) : range(r, 8, 9.5);
+          this.props.tryAdd('warehouse', cx, z, k === 0 ? Math.PI : 0, shapes.warehouse(r, w, d, range(r, 4.5, 6.5)), two ? null : 0.15);
+        });
+        for (let c = 0; c < 4; c++) {
+          const [x, z] = randomInside(1.5);
+          for (let k = 0; k < 5; k++) this.put(pick(r, CARGO), x + range(r, -1.4, 1.4), z + range(r, -1.4, 1.4));
+        }
+        for (let i = 0; i < 3; i++) {
+          const [x, z] = randomInside(2);
+          this.put(chance(r, 0.3) ? 'bus' : pickCar(r), x, z, chance(r, 0.5) ? 0 : Math.PI / 2);
+        }
+        for (let i = 0; i < 4; i++) {
+          const [x, z] = randomInside(0.6);
+          this.put(pick(r, ['cone', 'trash', 'barrel'] as const), x, z);
         }
         break;
       }
@@ -336,6 +375,17 @@ export class City {
               rect(x - 1.2, b.z0, 2.4, 4, '#a9adb5');
               rect(x - 1.2, b.z1 - 4, 2.4, 4, '#a9adb5');
             }
+          }
+          break;
+        case 'industrial':
+          // Concrete yard with oil stains.
+          rect(ix, iz, inner, inner, '#a39f97');
+          speckle(ctx, px(ix), px(iz), inner * ppu, inner * ppu, 600, r, ['#98948c', '#aeaaa2']);
+          for (let k = 0; k < 6; k++) {
+            ctx.fillStyle = 'rgba(40, 40, 46, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(px(ix + r() * inner), px(iz + r() * inner), (0.6 + r()) * ppu, (0.4 + r() * 0.6) * ppu, r() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
           }
           break;
         case 'plaza':

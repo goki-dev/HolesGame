@@ -19,6 +19,7 @@ import { Sound } from './core/Sound';
 import { Particles } from './fx/Particles';
 import { Game } from './game/Game';
 import { UI } from './ui/UI';
+import { Space, SPACE_COLOR } from './world/Space';
 import { World } from './world/World';
 
 const container = document.getElementById('app')!;
@@ -35,7 +36,8 @@ renderer.toneMapping = ACESFilmicToneMapping;
 container.appendChild(renderer.domElement);
 
 // --- Scene ----------------------------------------------------------------
-const SKY = 0x9fd3f0;
+// Past the edge of the city there is only outer space.
+const SKY = SPACE_COLOR;
 const FOG_NEAR = 45;
 const FOG_FAR = 120;
 const SHADOW_RANGE = 30;
@@ -55,6 +57,8 @@ scene.add(sun, sun.target);
 
 const world = new World((Math.random() * 1e9) | 0, renderer.capabilities.getMaxAnisotropy());
 scene.add(world.group);
+const space = new Space();
+scene.add(space.group);
 
 const fx = new Particles();
 scene.add(fx.mesh);
@@ -196,6 +200,7 @@ renderer.setAnimationLoop((time) => {
   game.update(dt, t);
   if (game.state !== 'paused') fx.update(dt);
   scaleViewRange(rig.zoomLevel);
+  space.update(rig.focusX, rig.focusZ, t);
   rig.camera.updateMatrixWorld();
   updateXray();
   renderer.render(scene, rig.camera);

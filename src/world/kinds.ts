@@ -140,6 +140,50 @@ export function defineKinds(props: Props): void {
     { geometry: box, material: roofTop, local: TS(0, 1.0, 0, 0.92, 0.015, 0.92) },
     { geometry: box, material: roofTop, local: TS(0.2, 1.02, -0.15, 0.22, 0.03, 0.18) },
   ]);
+
+  // A skyscraper that steps in twice on the way up, with an antenna on top.
+  props.define('tower', [
+    { geometry: box, material: windowed({ s: [1, 0.55, 1], y: 0.275 }), local: TS(0, 0.275, 0, 1, 0.55, 1), tint: true },
+    { geometry: box, material: windowed({ s: [0.76, 0.3, 0.76], y: 0.7 }), local: TS(0, 0.7, 0, 0.76, 0.3, 0.76), tint: true },
+    { geometry: box, material: windowed({ s: [0.52, 0.15, 0.52], y: 0.925 }), local: TS(0, 0.925, 0, 0.52, 0.15, 0.52), tint: true },
+    { geometry: new CylinderGeometry(1, 1, 1, 6), material: darkMetal, local: TS(0, 1.06, 0, 0.012, 0.12, 0.012) },
+    { geometry: new SphereGeometry(1, 8, 6), material: red, local: TS(0, 1.12, 0, 0.02, 0.008, 0.02) },
+  ]);
+
+  // An office tower clad in glass, with a crown on the roof.
+  props.define('glasstower', [
+    { geometry: box, material: windowed({ glass: true }), local: T(0, 0.5, 0), tint: true },
+    { geometry: box, material: roofTop, local: TS(0, 1.0, 0, 0.96, 0.012, 0.96) },
+    { geometry: box, material: windowed({ glass: true, s: [0.6, 0.05, 0.6], y: 1.025 }), local: TS(0, 1.025, 0, 0.6, 0.05, 0.6), tint: true },
+  ]);
+
+  // A brick apartment block with a wooden water tank on the roof.
+  props.define('apartment', [
+    { geometry: box, material: windowed(), local: T(0, 0.5, 0), tint: true },
+    { geometry: box, material: white, local: TS(0, 1.0, 0, 1.03, 0.02, 1.03) },
+    { geometry: new CylinderGeometry(1, 1, 1, 8), material: darkMetal, local: TS(0.22, 1.04, -0.2, 0.1, 0.08, 0.1) },
+    { geometry: new CylinderGeometry(1, 1, 1, 12), material: wood, local: TS(0.22, 1.12, -0.2, 0.11, 0.09, 0.11) },
+    { geometry: new CylinderGeometry(0, 1, 1, 12), material: roofTile, local: TS(0.22, 1.19, -0.2, 0.12, 0.05, 0.12) },
+  ]);
+
+  // A corner shop: big window, a striped awning in its own colour and a sign.
+  props.define('shop', [
+    { geometry: box, material: tint, local: T(0, 0.5, 0), tint: true },
+    { geometry: box, material: roofTop, local: TS(0, 1.0, 0, 1.02, 0.05, 1.02) },
+    { geometry: box, material: glass, local: TS(0.12, 0.33, 0.5, 0.6, 0.38, 0.02) },
+    { geometry: box, material: door, local: TS(-0.32, 0.27, 0.5, 0.16, 0.54, 0.02) },
+    { geometry: box, material: tint, local: TS(0, 0.62, 0.58, 0.98, 0.05, 0.18).multiply(new Matrix4().makeRotationX(0.35)), tint: 1 },
+    { geometry: box, material: white, local: TS(0, 0.82, 0.51, 0.7, 0.16, 0.03) },
+  ]);
+
+  // A long warehouse with a saw-tooth roof, a roller door and a chimney.
+  props.define('warehouse', [
+    { geometry: box, material: tint, local: T(0, 0.5, 0), tint: true },
+    ...[-1 / 3, 0, 1 / 3].map((x): PartDef => ({ geometry: roofGeometry(), material: roofTop, local: TS(x, 1, 0, 1 / 3, 0.3, 1) })),
+    { geometry: box, material: darkMetal, local: TS(-0.2, 0.32, 0.5, 0.3, 0.64, 0.02) },
+    { geometry: box, material: glass, local: TS(0.25, 0.7, 0.5, 0.3, 0.12, 0.02) },
+    { geometry: new CylinderGeometry(1, 1, 1, 10), material: red, local: TS(0.38, 1.3, -0.3, 0.04, 0.6, 0.04) },
+  ]);
 }
 
 /**
@@ -374,6 +418,38 @@ export const shapes = {
     height: h * 1.55,
     color: hsl(range(r, 0.05, 0.6), range(r, 0.3, 0.55), range(r, 0.68, 0.82)),
   }),
+  tower: (r: Rand, w: number, d: number, h: number): Shape => ({
+    scale: new Vector3(w, h, d),
+    radius: Math.hypot(w, d) / 2,
+    height: h * 1.18,
+    color: r() < 0.5 ? hsl(range(r, 0.55, 0.62), 0.12, range(r, 0.7, 0.85)) : hsl(range(r, 0.08, 0.12), 0.3, range(r, 0.72, 0.85)),
+  }),
+  glasstower: (r: Rand, w: number, d: number, h: number): Shape => ({
+    scale: new Vector3(w, h, d),
+    radius: Math.hypot(w, d) / 2,
+    height: h * 1.05,
+    // Blue, green or bronze glass.
+    color: pick(r, [hsl(0.58, 0.45, 0.55), hsl(0.47, 0.35, 0.5), hsl(0.09, 0.35, 0.5), hsl(0.62, 0.25, 0.4)]),
+  }),
+  apartment: (r: Rand, w: number, d: number, h: number): Shape => ({
+    scale: new Vector3(w, h, d),
+    radius: Math.hypot(w, d) / 2,
+    height: h * 1.21,
+    // Brick reds and browns.
+    color: hsl(range(r, 0.01, 0.06), range(r, 0.35, 0.55), range(r, 0.38, 0.55)),
+  }),
+  shop: (r: Rand, w: number, d: number, h: number): Shape => ({
+    scale: new Vector3(w, h, d),
+    radius: Math.hypot(w, d) / 2,
+    height: h * 1.03,
+    colors: [hsl(range(r, 0.05, 0.6), range(r, 0.2, 0.45), range(r, 0.72, 0.86)), hsl(r(), 0.75, 0.55)],
+  }),
+  warehouse: (r: Rand, w: number, d: number, h: number): Shape => ({
+    scale: new Vector3(w, h, d),
+    radius: Math.hypot(w, d) / 2,
+    height: h * 1.3,
+    color: pick(r, [hsl(0.58, 0.2, 0.62), hsl(0.33, 0.15, 0.55), hsl(0.08, 0.3, 0.6), hsl(0, 0, 0.7)]),
+  }),
   building: (r: Rand, w: number, d: number, h: number): Shape => ({
     scale: new Vector3(w, h, d),
     radius: Math.hypot(w, d) / 2,
@@ -406,8 +482,14 @@ export const xray = { value: new Vector4(0, 0, 0, 0) };
  * instance's scale so windows stay the same size on any building and stay
  * put while the building falls. Also applies the x-ray cut-out.
  */
-function windowed(): MeshStandardMaterial {
-  const m = mat(0xffffff, { roughness: 0.6 });
+function windowed(opts: { s?: [number, number, number]; y?: number; glass?: boolean } = {}): MeshStandardMaterial {
+  const m = mat(0xffffff, { roughness: opts.glass ? 0.25 : 0.6, metalness: opts.glass ? 0.3 : 0 });
+  // Where this part sits in the whole building (it is a unit box scaled by s, centred at height y),
+  // so the window grid lines up across stacked parts. Defines also keep each variant's shader apart.
+  const [sx, sy, sz] = opts.s ?? [1, 1, 1];
+  const f = (n: number) => n.toFixed(4);
+  m.defines = { PART_S: `vec3(${f(sx)}, ${f(sy)}, ${f(sz)})`, PART_Y: f(opts.y ?? 0.5) };
+  if (opts.glass) m.defines.GLASS = '';
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uXray = xray;
     shader.vertexShader =
@@ -422,7 +504,7 @@ function windowed(): MeshStandardMaterial {
         #else
           vec3 instScale = vec3(1.0);
         #endif
-        vBox = (position + vec3(0.0, 0.5, 0.0)) * instScale;`,
+        vBox = (position * PART_S + vec3(0.0, PART_Y, 0.0)) * instScale;`,
         )
         .replace('#include <project_vertex>', '#include <project_vertex>\nvViewDepth = -mvPosition.z;');
     shader.fragmentShader =
@@ -448,8 +530,15 @@ function windowed(): MeshStandardMaterial {
           float u = abs(vBoxN.x) > 0.5 ? vBox.z : vBox.x;
           float fu = fract(u / 1.8 + 0.5);
           float fv = fract(vBox.y / 2.4);
-          float win = step(0.25, fu) * step(fu, 0.75) * step(0.3, fv) * step(fv, 0.8) * step(1.6, vBox.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.24, 0.36), win * 0.85);
+          #ifdef GLASS
+            // Glass all over: thin pale floor bands and mullions on a tinted, darker pane.
+            float band = 1.0 - step(0.1, fv);
+            float mullion = step(0.94, abs(fu - 0.5) * 2.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb * 0.55, vec3(0.85, 0.88, 0.92), max(band, mullion * 0.6));
+          #else
+            float win = step(0.25, fu) * step(fu, 0.75) * step(0.3, fv) * step(fv, 0.8) * step(1.6, vBox.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.24, 0.36), win * 0.85);
+          #endif
         }`,
       );
   };

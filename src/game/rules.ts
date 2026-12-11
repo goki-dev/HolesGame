@@ -11,7 +11,7 @@ export const EDGE_MARGIN = 0.5;
 /** Radius with nothing swallowed. */
 export const START_RADIUS = 0.9;
 /** radius² = START_RADIUS² + GROWTH * mass (growth by area). */
-export const GROWTH = 0.2;
+export const GROWTH = 0.1;
 
 /** A hole must be this many times bigger (radius) to eat another hole. */
 export const EAT_RATIO = 1.15;

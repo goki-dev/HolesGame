@@ -1,10 +1,14 @@
 import {
+  BoxGeometry,
+  CanvasTexture,
   Group,
   KeepStencilOp,
   Mesh,
   MeshStandardMaterial,
   NotEqualStencilFunc,
   PlaneGeometry,
+  RepeatWrapping,
+  SRGBColorSpace,
 } from 'three';
 import { mulberry32 } from '../core/random';
 import { HOLE_STENCIL_REF } from '../entities/Hole';
@@ -24,6 +28,47 @@ const HOLE_STENCIL_TEST = {
   stencilZFail: KeepStencilOp,
   stencilZPass: KeepStencilOp,
 } as const;
+
+/** Width of the moon-dust strip round the city, in world units. */
+const RIM = 30;
+
+/** Grey moon dust with craters, tiling every 40 units. */
+function moonDustTexture(full: number): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const rand = mulberry32(7);
+  g.fillStyle = '#9d9aa6';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 6000; i++) {
+    g.fillStyle = i % 2 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(40, 36, 60, 0.1)';
+    g.fillRect(rand() * 512, rand() * 512, 3, 3);
+  }
+  // Craters: a dark bowl with a light rim, drawn so they wrap round the tile edges.
+  for (let i = 0; i < 14; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    const r = 8 + rand() * 38;
+    for (const dx of [-512, 0, 512]) {
+      for (const dy of [-512, 0, 512]) {
+        g.fillStyle = 'rgba(60, 56, 78, 0.35)';
+        g.beginPath();
+        g.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(235, 232, 245, 0.45)';
+        g.lineWidth = Math.max(2, r * 0.18);
+        g.beginPath();
+        g.arc(x + dx - r * 0.06, y + dy - r * 0.06, r, Math.PI * 0.9, Math.PI * 1.9);
+        g.stroke();
+      }
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(full / 40, full / 40);
+  return t;
+}
 
 /**
  * The play area: generated city, ground, border walls and swallowable props.
@@ -90,14 +135,45 @@ export class World {
       band.receiveShadow = true;
       border.add(band);
     }
-    // Grass beyond the border so holes at the edge don't look into the void.
-    const outside = new Mesh(
-      new PlaneGeometry(size * 6, size * 6),
-      new MeshStandardMaterial({ color: 0x6fae5f, roughness: 1, ...HOLE_STENCIL_TEST }),
-    );
-    outside.rotation.x = -Math.PI / 2;
-    outside.position.y = -0.05;
-    border.add(outside);
+    border.add(this.makeIsland(size));
     return border;
+  }
+
+  /**
+   * The city stands on an island floating in space. Round it is a strip of grey moon dust
+   * with craters (wide enough that a big hole at the edge never shows its pit hanging out
+   * underneath), then rocky cliffs that step in and drop away into space.
+   */
+  private makeIsland(size: number): Group {
+    const island = new Group();
+    const full = size + RIM * 2;
+    const dust = new Mesh(
+      new PlaneGeometry(full, full),
+      new MeshStandardMaterial({ map: moonDustTexture(full), roughness: 1, ...HOLE_STENCIL_TEST }),
+    );
+    dust.rotation.x = -Math.PI / 2;
+    dust.position.y = -0.05;
+    dust.receiveShadow = true;
+    island.add(dust);
+
+    const box = new BoxGeometry(1, 1, 1);
+    const layers: [number, number, number][] = [
+      // [how far in from the edge, thickness, colour]
+      [0, 4, 0x8d8a96],
+      [3, 8, 0x6f6b7a],
+      [10, 12, 0x5a5666],
+      [24, 16, 0x484455],
+      [44, 22, 0x3a3646],
+    ];
+    let top = -0.1;
+    for (const [inset, h, color] of layers) {
+      const w = full - inset * 2;
+      const rock = new Mesh(box, new MeshStandardMaterial({ color, roughness: 0.95, flatShading: true }));
+      rock.scale.set(w, h, w);
+      rock.position.y = top - h / 2;
+      island.add(rock);
+      top -= h;
+    }
+    return island;
   }
 }
